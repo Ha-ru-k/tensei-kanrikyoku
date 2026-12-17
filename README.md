@@ -2,7 +2,7 @@
 
 滅びかけた世界の「神様」になって、7日間で5つの魂をどこに転生させるかを決める、選択型のシミュレーションゲームです。ブラウザだけで遊べます。
 
-**▶ 遊ぶ：https://あなたのユーザー名.github.io/tensei-kanrikyoku/**
+**▶ 遊ぶ：https://ha-ru-k.github.io/tensei-kanrikyoku/**
 
 <img src="images/title.jpg" width="720" alt="タイトル画面">
 
