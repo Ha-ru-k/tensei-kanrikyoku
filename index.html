@@ -172,7 +172,13 @@ body.noanim .ending .lines p{opacity:1}
 .choice{text-align:left;border:1px solid var(--line2);border-radius:14px;padding:14px 16px;background:#11162c;transition:.2s;width:100%}
 .choice:hover{border-color:var(--purple);background:#1a1840;transform:translateX(3px)}
 .choice .h{display:block;font-size:.78em;color:var(--muted);margin-top:2px}
-.choice.locked{opacity:.4;pointer-events:none;border-style:dashed}
+.choice.locked{opacity:.55;pointer-events:none;border-style:dashed}
+.choice.locked .h{color:var(--bad)}
+.preview{margin-top:16px}
+.preview li{list-style:none;padding:3px 0;font-size:.86em;color:var(--silver)}
+.preview li::before{content:'・';color:var(--purple)}
+.preview li.warn{color:var(--bad)}
+.preview li.good{color:var(--good)}
 .choice.picked{border-color:var(--purple);background:#221a4a}
 .result{margin-top:18px;padding:16px;border-radius:14px;background:rgba(139,108,255,.07);border:1px solid #3b3277;animation:fadeIn .5s both}
 .deltas{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
@@ -1557,17 +1563,18 @@ function hud(){
 }
 function vTitle(){
   const has=!!S;
+  const vet=M.cleared>0&&!M.endings.true; // 一度でもクリアしていれば、記録を引き継ぐ NEW GAME+ を主に見せる
   return `<div style="position:absolute;top:14px;right:14px"><button class="btn small ghost" data-act="mute" title="音のON/OFF">${O.mute?'🔇 音なし':'♪ 音あり'}</button></div><div class="title-wrap">
     <div class="sigil"></div>
     <div class="subtitle">TENSEI KANRIKYOKU</div>
     <h1 class="game-title">転生管理局</h1>
     <div class="subtitle">― 神様になってみた。―</div>
     <div class="menu">
-      <button class="btn primary" data-act="newGame">NEW GAME</button>
-      ${M.cleared>0&&!M.endings.true?`<button class="btn" data-act="newPlusTitle">NEW GAME+<span class="small muted">（第${M.cleared+1}周目へ）</span></button>`:''}
+      ${vet?`<button class="btn primary" data-act="newPlusTitle">NEW GAME+<span class="small">（記録を引き継いで第${M.cleared+1}周目へ）</span></button>`:'<button class="btn primary" data-act="newGame">NEW GAME</button>'}
       <button class="btn" data-act="continue" ${has?'':'disabled'}>CONTINUE${has?`<span class="small muted">（第${S.loop}周・DAY${S.day}）</span>`:''}</button>
       <button class="btn" data-act="record">RECORD</button>
       <button class="btn" data-act="options">OPTIONS</button>
+      ${vet?'<button class="btn small danger mt" data-act="newGame">最初から遊ぶ（記録をすべて消去）</button>':''}
     </div>
     ${M.endings.true?'<div class="whisper mt" style="max-width:420px">転生管理局は閉局した。もう、時は巻き戻らない。<br><span class="small dim">最初からやり直す場合は NEW GAME を選んでください。</span></div>':''}
     <div class="loopinfo">${M.cleared>0?`クリア ${M.cleared} 回 ・ エンディング ${Object.keys(M.endings).length}/6 ・ 秘密 ${M.secrets.length}/5 ・ 因縁 ${M.bonds.length}/${BONDS.length}`:'あなたは、滅びかけた世界の神様です。'}</div>
@@ -1655,13 +1662,33 @@ function vConfig(){
     .map(([k,t,d])=>`<button class="opt ${c.pow===k?'sel':''}" data-act="cfg" data-arg="pow:${k}"><div class="t">${t}</div><div class="d">${d}</div></button>`).join('');
   const ready=c.cls&&c.mem&&c.pow;
   const react=c.cls?`<div class="whisper mt">${sn(s)}：${REACT[s.id][c.cls]}</div>`:'';
+  const prev=rebirthPreview(s,c);
   return `${hud()}
   <div class="topbar"><h2>転生設定</h2><div class="sp"></div></div>
   <div class="card ${PORTRAITS[s.id]?'with-pf':''}">${PORTRAITS[s.id]?`<div class="pf-col">${pfImg(s.id)}</div>`:''}<div class="main"><div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">${avatarHTML(s.id,s.name)}<div><div class="name" style="font-weight:800">${s.name}</div><div class="meta-line">${s.job} ／ ${s.per}</div></div></div>${abil(s)}<div class="small" style="color:#cfc6ff">未練：${ARCS[s.id].wish}</div><div class="story">${s.story}</div></div></div>
   <div class="sec-title">― 転生先</div><div class="small muted" style="margin:-4px 0 8px">適性が高いほど、その務めで世界に大きく働きかけ、魂も満たされる。適性 C の務めは空回りし、心がすり減っていく。</div><div class="opts">${clsOpts}</div>${react}
   <div class="sec-title">― 記憶</div><div class="opts two">${mem}</div>
   <div class="sec-title">― 能力</div><div class="opts two">${pow}</div>
+  ${prev}
   <div class="row end mt2"><button class="btn ghost" data-act="backSoul">魂を選び直す</button><button class="btn primary" data-act="rebirth" ${ready?'':'disabled'}>転生を実行する ✦</button></div>`;
+}
+// 転生設定の「この転生で起きること」。doRebirth() の処理と内容を揃えること
+function rebirthPreview(s,c){
+  if(!c.cls&&!c.mem&&!c.pow) return '';
+  const L=[]; const li=(t,k='')=>L.push(`<li class="${k}">${t}</li>`);
+  const o=c.mem==='erase'?s.o-10:s.o; // 記憶を消すと、執着の判定より先に執着が下がる
+  if(c.cls==='knight') li(s.j>=70?'迷いなく人を守る騎士になる。世界が安定する':s.j<40?'剣を持つ理由を知らない騎士になる。世界は少し安定するが、神がわずかに残虐に傾く':'迷いながらも人を守る騎士になる。世界が安定する');
+  else if(c.cls==='royal') li(s.j<40?'信仰と安定が増す。ただし正義感が低く、王冠が冷たい何かを目覚めさせる（残虐）':'国に希望が生まれ、信仰と安定が増す',s.j<40?'warn':'');
+  else if(c.cls==='mage') li(c.pow==='grant'&&o>=60?'虚無の霧を押し返す。ただし強すぎる想いと神の力が混ざり、狂気が増す':'魔力の灯火が、虚無の霧を押し返す');
+  else if(c.cls==='aide') li(s.j<40?'正義感が低く、闇に堕ちる。虚無が増し、魔王の側に力をつけていく':s.j>=60?'正義感が高く、内通者として魔王軍に潜む。世界が安定し、虚無が退く':'どちらにも染まらず揺れる。神の狂気がわずかに増す',s.j<40?'warn':s.j>=60?'good':'');
+  if(c.cls){const ap=APT[s.id][c.cls];
+    if(ap==='S'||ap==='A') li(`適性 ${ap}：すぐに務めに馴染み、神を信じやすくなる。毎日の働きも大きい`,'good');
+    else if(ap==='C') li('適性 C：慣れない務めに戸惑い、心がすり減っていく。毎日の働きも空回りする','warn');}
+  if(c.mem==='keep') li('記憶を残す：知力は上がるが、神をやや疑う。前の生の因縁が目を覚ます');
+  else if(c.mem==='erase') li('記憶を消す：神を親のように慕い、執着が薄れる。前の生の因縁は起きにくくなる');
+  if(c.pow==='grant') li(`能力を与える：魔力が大きく上がり、物語の最後で「権能」を使える。代償に神の内側が軋む（狂気）${o>=60?'。執着が強く、いずれ力があふれ出すかもしれない':''}`,o>=60?'warn':'');
+  else if(c.pow==='seal') li(`能力を封印する：神に逆らう力は持てず、世界が少し安定する。枷は魂を苦しめるが、物語の途中で解くこともできる${o>=60?'。執着が強く、いずれ枷に耐えきれなくなるかもしれない':''}`,o>=60?'warn':'');
+  return `<div class="card preview"><h3>この転生で起きること</h3><ul>${L.join('')}</ul></div>`;
 }
 function dlChips(d){
   return `<div class="deltas">${(d||[]).filter(x=>!x.death).map((x,i)=>x.secret?`<span class="dl sec" style="animation-delay:${i*.05}s">◆ 秘密「${SECRETS[x.secret].name}」を発見</span>`:x.bond?`<span class="dl sec" style="animation-delay:${i*.05}s">◇ 因縁「${EV[x.bond].title}」を発見</span>`:x.txt?`<span class="dl ${x.good===true?'up':x.good===false?'down':''}" style="animation-delay:${i*.05}s">${x.label}</span>`:`<span class="dl ${x.good?'up':'down'}" style="animation-delay:${i*.05}s">${x.label} ${x.v>0?'+':''}${x.v}</span>`).join('')}</div>`;
@@ -1681,7 +1708,8 @@ function vStory(){
   const cast=[a,b].filter(Boolean).map(s=>`<span class="tag b">${CLS[s.cls].ic} ${s.name}</span>`).join('');
   const ch=list.map((o,i)=>{
     if(c.done) return c.pick===i?`<div class="choice picked">${c.pickT||o.t}</div>`:`<div class="choice locked" style="opacity:.3">${o.t}</div>`;
-    return `<button class="choice ${o.lock?'locked':''}" data-act="choose" data-arg="${i}">${o.t}</button>`;
+    const h=o.h||(o.lock?'条件を満たしていません':'');
+    return `<button class="choice ${o.lock?'locked':''}" data-act="choose" data-arg="${i}">${o.t}${h?`<span class="h">${o.lock?'🔒 ':''}${h}</span>`:''}</button>`;
   }).join('');
   const typeCls=def.arc?'g':def.type.includes('因縁')?'p':def.type.includes('隠し')||def.type.includes('周回')||def.type.includes('後日')?'y':'b';
   // 登場人物に立ち絵があれば、本文の横（スマホでは上）に表示する
